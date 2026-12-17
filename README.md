@@ -12,6 +12,7 @@ Ein Lofi-Beat, der nie endet. Die Seite erzeugt die Musik live im Browser und ta
 - **Stimmung** regelt, wie oft die Maschine wechselt: ruhig, normal oder lebhaft.
 - Unter dem Bild wählst du die Szene: Fahrt oder Zimmer, Stadt oder Land.
 - Der **Baukasten** unten zeigt, welche Bausteine gerade spielen.
+- **SMA Mode**, der Haken oben im Baukasten, tauscht die gescratchten Wörter gegen ein zweites Set mit Solar-Vokabular: „S, M, A“, „Solar Technology“, „Energy that changes“, dazu PV, Sun, Renewable, Watt und Volt. Mit `#play-sma` am Ende der Adresse startet die Seite gleich so.
 
 ## Auf dem iPhone als App ablegen
 
@@ -21,7 +22,7 @@ Die Seite in Safari öffnen, auf Teilen tippen und „Zum Home-Bildschirm" wähl
 
 Alles steckt in einer einzigen Datei, `index.html`: keine Samples, keine Bibliotheken, kein Server.
 
-- **Klang:** Web Audio. Drums, Bass, Keys und Solostimmen werden synthetisiert, die Gitarre als schwingende Saite berechnet, die Vocal-Schnipsel per Formantsynthese erzeugt und von einem simulierten Plattenteller gescratcht.
+- **Klang:** Web Audio. Drums, Bass, Keys und Solostimmen werden synthetisiert, die Gitarre als schwingende Saite berechnet, die Vocal-Schnipsel per Formantsynthese erzeugt und von einem simulierten Plattenteller gescratcht. Die Wörter des zweiten Sets baut ein kleiner Sprachsynthesizer aus Lautfolgen.
 - **Komposition:** 153 Bausteine in 18 Gruppen. Nach jedem Abschnitt wechseln ein paar davon, Muster werden abgewandelt, dazu kommen neue Akkordfolgen, Tonarten und Tempi. Solisten improvisieren in Phrasen über die laufende Harmonie.
 - **Bild:** Canvas. Jede Bewegung folgt einem Ereignis aus der Musik, etwa Kick, Snare, Akkord, Melodieton oder Scratch.
 

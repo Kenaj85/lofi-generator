@@ -120,6 +120,10 @@ details.kit[open] summary{margin-bottom:12px}
 .now b{display:block;font-weight:500;font-size:15px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:420px){.now{grid-template-columns:repeat(2,1fr)}}
 .hint{margin:0 0 4px;color:var(--ink2);font-size:13px}
+.sma{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;cursor:pointer;min-height:32px}
+.sma input{width:16px;height:16px;margin:0;accent-color:var(--accent,#B87D2A)}
+.sma b{font-weight:600}
+.sma span{color:var(--ink2)}
 .row{display:grid;grid-template-columns:112px 1fr auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .row .name{font-size:14px}
 .dots{display:flex;flex-wrap:wrap;gap:4px}
@@ -136,6 +140,7 @@ details.kit[open] summary{margin-bottom:12px}
 </style>
 <details class="card kit">
   <summary><h2>Baukasten</h2><span><b class="mono" id="nel">–</b> Bausteine, aufklappen</span></summary>
+  <label class="sma"><input type="checkbox" id="sma"><b>SMA Mode</b><span>Scratches mit Solar-Vokabular</span></label>
   <div class="now">
     <div><span class="label">Abschnitt</span><b id="n-sec">–</b></div>
     <div><span class="label">Tonart</span><b id="n-key">–</b></div>
@@ -287,6 +292,81 @@ function makeWords(sr){
   return W;
 }
 
+// ---------- a small formant speech synth for the alternate word set: phonemes in, samples out ----------
+// f: formants (or the consonant's locus), g: where a diphthong ends, d: seconds, a: voicing, nas: nasal damping of the upper formants,
+// n: noise [low, high, level, attack share], sil: closure before a plosive, bar: voice bar in the closure, asp: aspiration after the burst
+const PHON={
+  IY:{f:[270,2290,3010],d:.09},IH:{f:[390,1990,2550],d:.07},EH:{f:[510,1880,2500],d:.09},AE:{f:[660,1720,2410],d:.1},
+  AA:{f:[730,1090,2440],d:.11},AH:{f:[640,1190,2390],d:.07},AO:{f:[570,840,2410],d:.1},UW:{f:[300,870,2240],d:.09},ER:{f:[490,1350,1690],d:.09},
+  EY:{f:[480,1950,2550],g:[300,2280,2900],d:.15},OW:{f:[540,1000,2400],g:[360,800,2250],d:.16},AW:{f:[750,1300,2500],g:[420,900,2300],d:.18},
+  L:{f:[360,1100,2700],d:.06,a:.75},R:{f:[330,1060,1380],d:.06,a:.8},W:{f:[290,610,2150],d:.06,a:.75},
+  M:{f:[250,950,2200],d:.1,a:.7,nas:.22},N:{f:[300,1750,2700],d:.08,a:.65,nas:.45},NG:{f:[270,2300,2750],d:.07,a:.45,nas:.2},
+  S:{f:[300,1750,2600],d:.105,n:[4200,10000,.5,.25]},Z:{f:[300,1750,2600],d:.075,a:.35,n:[4200,10000,.25,.25]},
+  V:{f:[280,1000,2300],d:.075,a:.8,n:[600,3500,.025,.3]},DH:{f:[300,1500,2500],d:.04,a:.5,n:[1500,6000,.05,.3]},
+  T:{f:[350,1800,2700],sil:.045,d:.065,n:[3000,9500,.55,.04],asp:.8},K:{f:[300,2000,2400],sil:.05,d:.05,n:[1500,4500,.6,.05],asp:.6},
+  P:{f:[300,900,2200],sil:.06,d:.06,n:[400,2500,.4,.03],asp:.8},
+  B:{f:[250,900,2200],sil:.035,bar:.25,d:.015,n:[500,2500,.3,.05]},D:{f:[250,1800,2600],sil:.03,bar:.25,d:.015,n:[2500,7000,.3,.05]},
+  G:{f:[250,2000,2400],sil:.035,bar:.25,d:.02,n:[1500,4000,.35,.05]},
+  TT:{f:[350,1800,2700],sil:.055,d:.03,n:[3000,9500,.6,.04],asp:.15},
+  CH:{f:[300,1900,2600],sil:.04,d:.075,n:[2000,7500,.55,.06]},JH:{f:[280,1900,2600],sil:.03,bar:.25,d:.085,a:.2,n:[2000,7000,.7,.1]},
+};
+function speak(sr,text,o={}){
+  const rate=o.rate||1,f0a=o.f0?o.f0[0]:150,f0b=o.f0?o.f0[1]:118,rnd=mulberry32(o.seed||77),nz=()=>rnd()*2-1;
+  const segs=[];let t=.012;
+  for(const tok of text.split(/\s+/)){
+    if(tok==='.'){t+=.045/rate;continue}
+    const st=/[01]$/.test(tok)?+tok.slice(-1):-1,P=PHON[tok.replace(/[01]$/,'')];if(!P)throw new Error('no phoneme '+tok);
+    const vowel=!P.n&&!P.sil&&P.a==null,d=P.d*(st===1?1.3:st===0?.85:1)/rate;
+    if(P.sil){const c=P.sil/rate;segs.push({t0:t,t1:t+c,F:P.f,G:P.f,av:P.bar||0,ah:0,nas:1,loc:1});t+=c}
+    segs.push({t0:t,t1:t+d,F:P.f,G:P.g||P.f,av:vowel?(st===0?.8:1):(P.a||0),ah:P.asp||0,nas:P.nas||1,n:P.n,burst:!!P.sil,click:!!P.sil&&P.asp!=null,stress:st===1,loc:!vowel&&!P.a});t+=d;
+  }
+  const T=t+.03,n=Math.floor(T*sr),out=new Float32Array(n);
+  const track=(pts)=>{const a=new Float32Array(n);let k=0;for(let i=0;i<n;i++){const x=i/sr;while(k<pts.length-2&&x>pts[k+1][0])k++;const p=pts[k],q=pts[k+1]||p,u=q[0]===p[0]?0:Math.min(1,Math.max(0,(x-p[0])/(q[0]-p[0])));a[i]=p[1]+(q[1]-p[1])*u}return a};
+  const F=[0,1,2].map(k=>{const pts=[];for(const s of segs){const L=s.t1-s.t0,c=s.nas<1||s.loc;pts.push([s.t0+L*(c?.1:.32),s.F[k]],[s.t0+L*(c?.9:.68),s.G[k]])}return track(pts)});
+  const edge=s=>Math.min(.012,(s.t1-s.t0)*.3),two=(key,def)=>track([[0,def],...segs.flatMap(s=>[[s.t0+edge(s),s[key]],[s.t1-edge(s),s[key]]]),[T,def]]);
+  const AV=two('av',0),AH=two('ah',0),NAS=two('nas',1);
+  const ST=track([[0,0],...segs.filter(s=>s.stress).flatMap(s=>[[s.t0-.03,0],[(s.t0+s.t1)/2,1],[s.t1+.05,0]]),[T,0]]);
+  // frication and bursts: band-limited noise, laid in where the consonant sits
+  for(const s of segs)if(s.n){const m=Math.floor((s.t1-s.t0)*sr);let x=new Float32Array(m);for(let i=0;i<m;i++)x[i]=nz();
+    x=biquad(biquad(biquad(biquad(x,'hp',s.n[0],.7,sr),'hp',s.n[0],.7,sr),'lp',s.n[1],.7,sr),'lp',s.n[1],.7,sr);let pk=1e-9;for(const v of x)pk=Math.max(pk,Math.abs(v));
+    const i0=Math.floor(s.t0*sr);for(let i=0;i<m&&i0+i<n;i++){const u=i/m,ti=i/sr,e=s.click?Math.min(1,ti/.0015)*Math.exp(-ti/(s.n[3]*.3)):s.burst?Math.min(1,u/s.n[3])*Math.pow(1-u,.7):Math.pow(Math.sin(Math.PI*u),.5);out[i0+i]+=x[i]/pk*e*s.n[2]}}
+  // voiced part: glottal source through a chain of five resonators that follow the formant tracks; breath enters after the first
+  const TC=.9,y1=[0,0,0,0,0],y2=[0,0,0,0,0],A=[0,0,0,0,0],B=[0,0,0,0,0],C=[0,0,0,0,0];let ph=0,tl=0,nl=0,pk=1e-9,prev=0;const BW=[50,60,90,150,200],v=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    if(i%32===0)for(let k=0;k<5;k++){const f=k<3?F[k][i]:(k===3?3400:4500),r=Math.exp(-Math.PI*(BW[k]+.03*f)/sr),th=2*Math.PI*f/sr;B[k]=2*r*Math.cos(th);C[k]=r*r;A[k]=1-B[k]+C[k]}
+    const f0=f0a*Math.pow(f0b/f0a,i/n)*(1+.1*ST[i]);ph=(ph+f0/sr)%1;tl=(1-TC)*(2*ph-1)+TC*tl;
+    nl=.5*nz()+.5*nl;const src=tl*AV[i]+nz()*.035*AV[i]*(.5+.5*Math.cos(2*Math.PI*ph)),br=nl*.5*AH[i];
+    let s=src,first=0;for(let k=0;k<5;k++){const y=A[k]*s+B[k]*y1[k]-C[k]*y2[k];y2[k]=y1[k];y1[k]=y;s=y;if(!k){first=y;s+=br}}
+    s=NAS[i]*s+(1-NAS[i])*first*.7;v[i]=s-.9*prev;prev=s;pk=Math.max(pk,Math.abs(v[i]));
+  }
+  // level the vowels against each other the way a record is compressed: open ones would stand 10 dB over the rest
+  {const env=new Float32Array(n),c=Math.exp(-1/(.02*sr));let a=0,top=1e-9;for(let i=0;i<n;i++){a=Math.max(Math.abs(v[i]),a*c);env[i]=a}
+    a=0;for(let i=n-1;i>=0;i--){a=Math.max(env[i],a*c);env[i]=a;top=Math.max(top,a)}
+    pk=1e-9;for(let i=0;i<n;i++){v[i]*=Math.pow(Math.max(env[i],top*.03)/top,-.65);pk=Math.max(pk,Math.abs(v[i]))}}
+  const fd=Math.floor(.02*sr);for(let i=0;i<n;i++){out[i]+=v[i]/pk;if(i>n-fd)out[i]*=(n-i)/fd}
+  let sq=0;for(let i=0;i<n;i++)sq+=out[i]*out[i];const g=.24/Math.sqrt(sq/n+1e-12);
+  for(let i=0;i<n;i++){const y=out[i]*g,m=Math.abs(y);out[i]=m>.8?Math.sign(y)*(.8+.2*Math.tanh((m-.8)/.2)):y}
+  return{x:out,sec:T};
+}
+// the alternate set: SMA Solar Technology, "Energy that changes", and what else belongs to the subject
+const SMA_WORDS={
+  s:'EH1 S',m:'EH1 M',a:'EY1',sma:'EH1 S . . EH1 M . . EY1',
+  solar:'S OW1 L ER0',tech:'T EH1 K',solartech:'S OW1 L ER0 . T EH0 K N AA1 L AH0 JH IY0',
+  changing:'CH EY1 N JH IH0 NG',technology:'T EH0 K N AA1 L AH0 JH IY0',energy:'EH1 N ER0 JH IY0',slogan:'EH1 N ER0 JH IY0 DH AE0 TT CH EY1 N JH IH0 Z',
+  renewable:'R IH0 N UW1 AH0 B AH0 L',sun:'S AH1 N',sunny:'S AH1 N IY0',pv:'P IY1 . V IY1',
+  power:'P AW1 ER0',watt:'W AA1 TT',kilowatt:'K IH1 L AH0 W AA1 TT',volt:'V OW1 L TT',grid:'G R IH1 D',
+};
+const SMA_LABEL={s:'S',m:'M',a:'A',sma:'S M A',pv:'P V',solartech:'SOLAR TECHNOLOGY',slogan:'ENERGY THAT CHANGES'};
+const SMA_PHRASE=['Ch-ch-changing','Solar-Rub','S, M, A','Energy-Chop','Sun-Leiter','PV','Watt & Volt','SMA-Triole','Energy that changes','Kilowatt','Solar Technology','Renewable'];
+const SMA_GAIN=1;
+function makeWordSMA(sr,name,k){
+  const fast={slogan:1.12,solartech:1.08,renewable:1.05,technology:1.05,volt:1.15,power:1.1},pitch={s:[160,140],m:[150,130],a:[150,112],sun:[160,125],pv:[165,130],watt:[160,125],volt:[150,120],slogan:[158,108],solartech:[155,110],sma:[160,112]};
+  const r=speak(sr,SMA_WORDS[name],{rate:fast[name]||1,f0:pitch[name]||[152,118],seed:101+k}),x=new Float32Array(r.x.length+Math.floor(.4*sr)),rnd=mulberry32(900+k);x.set(r.x);
+  let l=0;for(let i=0;i<x.length;i++){l=.6*l+.4*(rnd()*2-1);x[i]+=.006*l}
+  return{x,sec:r.sec};
+}
+function makeWordsSMA(sr){const W={};Object.keys(SMA_WORDS).forEach((n,k)=>W[n]=makeWordSMA(sr,n,k));return W}
+
 // ---------- turntable: platter position + crossfader ----------
 function perform(sample,sr,rel,L,strokes,opens){
   const n=Math.max(8,Math.floor(rel(L)*sr)),ix=s=>Math.max(0,Math.min(n,Math.floor(rel(s)*sr)));
@@ -326,7 +406,7 @@ const MOVE={
 class Engine{
   constructor(ctx,seed){
     this.ctx=ctx;this.sr=ctx.sampleRate;this.seed=seed>>>0;this.rnd=mulberry32(this.seed);this.nrnd=mulberry32(99);
-    this.timeline=[];this.force=false;this.swaps=0;this.rate=1;this.ev=[];this.ending=false;this.ended=false;this.endT=0;this.words=makeWords(this.sr);this.graph();this.init();
+    this.timeline=[];this.force=false;this.swaps=0;this.rate=1;this.ev=[];this.ending=false;this.ended=false;this.endT=0;this.words=makeWords(this.sr);this.sma=false;this.wordsSMA=null;this.smaJob=null;this.rndS=mulberry32((seed^0x51a51a)>>>0);this.graph();this.init();
   }
   emit(t,k,d){d.t=t;d.k=k;this.ev.push(d)}
   end(){if(!this.ended)this.ending=true}
@@ -618,14 +698,24 @@ class Engine{
       else if(r<.56){this.snare(tb(s),.3);this.snare(tb(s+.5),.4)}
     }
   }
+  // the alternate word set is built one word per timer tick, so a running piece does not stumble over it
+  setSMA(on,sync){
+    this.sma=!!on;if(!on||this.wordsSMA||this.smaJob)return;
+    if(sync){this.wordsSMA=makeWordsSMA(this.sr);return}
+    const names=Object.keys(SMA_WORDS),W={};let k=0;
+    const step=()=>{W[names[k]]=makeWordSMA(this.sr,names[k],k);if(++k<names.length)this.smaJob=setTimeout(step,0);else{this.wordsSMA=W;this.smaJob=null}};
+    this.smaJob=setTimeout(step,0);
+  }
+  smaOn(){return !!(this.sma&&this.wordsSMA)}
   // one scratch move, rendered to a buffer just before it plays
   scr(tb,S16,base,word,move,o={}){
-    const w=this.words[word],wl=w.sec/S16,m=MOVE[move](wl,o),rel=s=>tb(base+s)-tb(base);
+    const alt=!this.words[word],w=alt?this.wordsSMA[word]:this.words[word],wl=w.sec/S16,m=MOVE[move](wl,o),rel=s=>tb(base+s)-tb(base);
     const data=perform(w.x,this.sr,rel,m.L,m.st,m.op),buf=this.ctx.createBuffer(1,data.length,this.sr);buf.getChannelData(0).set(data);
-    const s=this.ctx.createBufferSource(),g=this.ctx.createGain();g.gain.value=o.g||1;s.buffer=buf;s.connect(g);g.connect(this.scrIn);s.start(tb(base)+.004);this.emit(tb(base)+.004,'x',{dur:data.length/this.sr,word,move});
+    const s=this.ctx.createBufferSource(),g=this.ctx.createGain();g.gain.value=(o.g||1)*(alt?SMA_GAIN:1);s.buffer=buf;s.connect(g);g.connect(this.scrIn);s.start(tb(base)+.004);this.emit(tb(base)+.004,'x',{dur:data.length/this.sr,word,move,label:alt?SMA_LABEL[word]||word.toUpperCase():null});
   }
   phrase(tb,S16,s,id){
     const a=this.pick(ST),b=this.pick(SH),l=this.pick(LG),l2=this.pick(LG),X=(at,w,mv,o)=>this.scr(tb,S16,s+at,w,mv,o);
+    if(this.smaOn())return this.phraseSMA(X,S16,id);
     switch(id){
       case 0:X(0,a,'stutter');X(5,b,'cut');X(6.5,b,'cut',{speed:.94});break;
       case 1:X(0,a,'rubcut');X(5.5,l,'cut',{dur:1.5});X(7,'ha','cut',{g:.8});break;
@@ -639,6 +729,31 @@ class Engine{
       case 9:X(0,b,'cut');X(1,b,'cut');X(3,a,'rubcut',{rubs:1});X(6.5,l,'cut',{dur:1.4});break;
       case 10:X(0,l,'chop',{pat:'xx.x'});X(3,l2,'chop',{pat:'x.x.'});X(5.5,a,'stutter',{reps:1,unit:.5,sl:.3});break;
       case 11:X(0,l,'spin');X(4,b,'cut');X(5,b,'cut');X(6,a,'stutter',{reps:1,unit:.5,sl:.3});break;
+    }
+    this.S.pat.scratch=id;
+  }
+  // the same twelve slots with the alternate set: phrases written around the words, long ones sped up a little to land inside the bar
+  phraseSMA(X,S16,id){
+    const W=this.wordsSMA,wl=w=>W[w].sec/S16,P=a=>a[Math.floor(this.rndS()*a.length)],half=x=>Math.ceil(x*2)/2,
+      fit=(w,steps,o)=>Object.assign({dur:steps,speed:Math.min(1.3,Math.max(1,wl(w)/(steps-.12)))},o);
+    switch(id){
+      case 0:{const a=P(['changing','changing','power','tech']),ch=a==='changing',n=ch&&S16<.18?1:2,b=ch?'energy':P(['energy','solar','sunny']),at=half((ch?n*.5:2)+.2+wl(a));
+        X(0,a,'stutter',ch?{reps:n,unit:.5,sl:.3}:{});if(at<=6)X(at,b,'cut',fit(b,8-at));break}
+      case 1:{const a=P(['solar','energy','renewable']),at=half(2.2+wl(a));X(0,a,'rubcut');
+        if(at<=5)X(at,'tech','stutter',{reps:1,unit:.5,sl:.3});else X(at,'sun','cut',fit('sun',8-at));break}
+      case 2:if(this.rndS()<.5){X(0,'s','cut',fit('s',1.9));X(2,'m','cut',fit('m',1.9));X(4,'a','stutter',{unit:.5,sl:.3});X(7,P(['sun','watt','grid']),'cut',{dur:.95,g:.8})}
+        else{X(0,'sma','cut',fit('sma',4.9));X(5,'a','stutter',{unit:.5,sl:.3})}break;
+      case 3:X(0,P(['energy','solar','sunny']),'chop',{pat:'xx.xx.'});X(3,'tech','stutter',{reps:1,unit:.5,sl:.3});X(6,'power','brake');break;
+      case 4:X(0,'sun','cut',{dur:1.8});X(2,'sun','cut',{speed:1.12,dur:1.8});X(4,'sun','cut',{speed:1.26,dur:1.8});X(6,'sunny','cut',{speed:1.26,dur:2});break;
+      case 5:X(0,'pv','stutter',{reps:1,unit:.5,sl:.3});break;
+      case 6:{const a=P(['watt','grid']),b=P(['volt','volt',a==='watt'?'grid':'watt']);X(0,a,'cut',{dur:.95});X(1,a,'cut',{dur:.95});X(2,b,'cut',fit(b,2));break}
+      case 7:X(0,'s','cut',fit('s',1.3));X(1.33,'m','cut',fit('m',1.3));X(2.67,'a','cut',fit('a',1.33));break;
+      case 8:X(0,'slogan','cut',fit('slogan',7.9));break;
+      case 9:if(this.rndS()<.5){X(0,'kilowatt','cut',fit('kilowatt',3.9));X(4,'watt','stutter',{reps:2,unit:.5,sl:.3});X(7,'volt','cut',{dur:.95,g:.8})}
+        else{X(0,'pv','stutter',{reps:1,unit:.5,sl:.3});X(4,'energy','cut',fit('energy',3.9))}break;
+      case 10:if(this.rndS()<.5||S16<.18)X(0,'solartech','cut',fit('solartech',7.9));
+        else{const at=half(.7+wl('solar'));X(0,'solar','stutter',{reps:1,unit:.5,sl:.3});X(at,'technology','cut',fit('technology',8-at))}break;
+      case 11:X(0,'renewable','spin');X(2.5,'renewable','cut',fit('renewable',3.4));X(6,'sun','cut',{dur:.95});X(7,'sun','cut',{speed:1.15,dur:.95});break;
     }
     this.S.pat.scratch=id;
   }
@@ -748,7 +863,7 @@ class Engine{
         if(S.pos%4>=2&&n===S.motif[S.motif.length-1])m+=2;const tt=tb(n.st%16)+.022+(this.rnd()-.5)*.012;this.voice(LEADV[S.snd.lead],tt,m,n.len*S16*.9,(n.st%4===0?.9:.7)*(.9+.2*this.rnd()),false);this.emit(tt,'n',{m,dur:n.len*S16,who:'Melodie'})}
     }
     // scratches
-    let scrPlayed=false;const big=at=>{this.phrase(tb,S16,at,this.pick(BIG));scrPlayed=true},small=at=>{this.phrase(tb,S16,at,this.pick(SMALL));scrPlayed=true};
+    let scrPlayed=false;const big=at=>{let id=this.pick(BIG);if(ty==='brk'&&this.smaOn())id=S.pos===0?2:last?8:id;this.phrase(tb,S16,at,id);scrPlayed=true},small=at=>{this.phrase(tb,S16,at,this.pick(SMALL));scrPlayed=true};
     if(ty==='groove'){if(S.pos%4===1&&this.rnd()<.7)small(12);if(S.pos%4===3&&this.rnd()<.8)big(8)}
     else if(ty==='lift'){if(S.pos%4===3&&this.rnd()<.5)big(8)}
     else if(ty==='half'){if(S.pos%4===3&&this.rnd()<.6)small(12)}
@@ -756,7 +871,7 @@ class Engine{
     else if(ty==='brk'){big(0);if(S.pos%2===1&&this.rnd()<.7)small(8);small(12)}
     this.timeline.push({t0,dur,S16,sw,bar:S.bar,type:ty,pos:S.pos,len:S.len,key:S.key,mode:S.mode,bpm:S.bpm,swing:S.swing,prog:S.prog,chord:NOTE[pc]+QLAB[q],
       pat:Object.assign({},S.pat),snd:Object.assign({},S.snd),mut:{kick:!!S.mut.kick,bass:!!S.mut.bass},hm:hm===-1?3:hm,bassIdx,who,solo:S.solo.slice(),
-      kick:Object.keys(kmap).map(Number),snare:Object.keys(snares).map(Number),scr:scrPlayed,changed:S.pos===0?S.changed.slice():[],swaps:this.swaps,
+      kick:Object.keys(kmap).map(Number),snare:Object.keys(snares).map(Number),scr:scrPlayed,sma:this.smaOn(),changed:S.pos===0?S.changed.slice():[],swaps:this.swaps,
       on:{pool:full,drums:ty!=='low',solo:ty==='solo',perc:percOn,comp:hits.length>0,lead:S.leadOn,scratch:scrPlayed}});
     if(this.timeline.length>12)this.timeline.shift();
     this.ev.sort((a,b)=>a.t-b.t);if(this.ev.length>900)this.ev.splice(0,this.ev.length-900);
@@ -809,9 +924,11 @@ const VILL=Array.from({length:9},(_,i)=>({x:44+i*8.6+rs(-2,2),w:rs(4.6,7),h:rs(3
 const TREELINE=Array.from({length:46},(_,i)=>({x:i*4.4+rs(-1.5,1.5)-20,r:rs(1.3,2.8),c:srnd()<.3}));
 
 const V={scene:'drive',place:'land',env:{k:0,s:0,g:0,h:0,b:0,c:0,x:0,p:0,n:0,sec:0},bass:40,dist:0,spin:0,mult:0,curve:0,curveT:0,beat:0,lvl:0,
-  notes:[],sparks:[],signs:[],cars:[],word:'',wordT:-9,xUntil:0,hand:0,reach:0,wave:0,lookX:0,lookY:.3,blink:0,nextBlink:2.5,train:-1,tun:0,brk:0,fog:0,rainA:0,tapeA:0,vinA:1,
+  notes:[],sparks:[],signs:[],cars:[],word:'',wordT:-9,wordD:0,xUntil:0,hand:0,reach:0,wave:0,lookX:0,lookY:.3,blink:0,nextBlink:2.5,train:-1,tun:0,brk:0,fog:0,rainA:0,tapeA:0,vinA:1,
   fad:[.2,.2,.2,.1,.2],knobF:[0,0,0,0,0],pal:{hg:210,th:235,gl:36,gs:60,tl:8},hats:0,endAt:-1,b:null,clock:0,churchLit:.5};
 
+// what the display shows for a scratch: a long label is read out word by word while the cut runs
+function wordNow(at){const d=at-V.wordT;if(!V.word||d<0||d>=Math.max(.85,V.wordD+.25))return '';const p=V.word.split(' ');return p[Math.min(p.length-1,Math.floor(d/Math.max(.05,V.wordD)*p.length))]}
 function onEvent(e,at){
   const E=V.env;
   if(e.k==='k')E.k=Math.max(E.k,e.v);
@@ -822,7 +939,7 @@ function onEvent(e,at){
   else if(e.k==='c'){E.c=1;for(const L of [FAR,MID])for(const B of L)for(let i=0;i<B.lit.length;i++)if(Math.random()<.11)B.lit[i]=1;
     for(const h of VILL)for(let i=0;i<2;i++)if(Math.random()<.35)h.lit[i]=1;V.churchLit=1}
   else if(e.k==='n'){E.n=1;V.notes.push({m:e.m,who:e.who,born:at,d0:V.dist,dur:e.dur});if(V.notes.length>70)V.notes.shift()}
-  else if(e.k==='x'){V.xUntil=at+e.dur;V.word=e.word.toUpperCase();V.wordT=at}
+  else if(e.k==='x'){V.xUntil=at+e.dur;V.word=e.label||e.word.toUpperCase();V.wordT=at;V.wordD=e.dur}
   else if(e.k==='S'){E.sec=1;V.curveT=(Math.random()*2-1)*.9;V.reach=1;const ch=e.changed||[];
     [['kick','snare','ghost','hat','perc','kit'],['bass','bassSnd'],['comp','keysSnd','prog','key'],['lead','leadSnd','solo'],['tex','swing']].forEach((grp,i)=>{if(grp.some(x=>ch.includes(x)))V.knobF[i]=1});
     if(e.type!=='end'){V.signs.push({d0:V.dist+10,t:e.type==='solo'?(e.who||'Solo').toUpperCase():TYPES[e.type].label.toUpperCase()});if(V.signs.length>4)V.signs.shift()}
@@ -1035,8 +1152,8 @@ function drawDrive(b,at,dt,live){
   g.save();g.translate(0,2.2);g.setLineDash([1.1,1.3]);dashTop();g.strokeStyle='rgba(255,255,255,.1)';g.lineWidth=.22;g.stroke();g.setLineDash([]);g.restore();
   // display
   rr(26,141.5,94,22.5,2.2,'#020305');g.strokeStyle='rgba(255,255,255,.07)';g.lineWidth=.3;g.strokeRect(26.6,142.1,92.8,21.3);
-  {const [l1,l2]=labels(b,live),sh=at-V.wordT<.85&&V.word;
-    if(sh)text(V.word+'!',30,150.4,8,hsl(P.hg+40,90,70));else text(l1,30,150,7,hsl(P.hg+150,85,68));
+  {const [l1,l2]=labels(b,live),sh=wordNow(at);
+    if(sh)text(sh+'!',30,150.4,8,hsl(P.hg+40,90,70));else text(l1,30,150,7,hsl(P.hg+150,85,68));
     text(l2,30,156.6,5,'rgba(236,229,208,.82)');pads(30,158.4,86,3,.9,b,at,live);glow(73,152,9,P.hg+150,80,60,.05)}
   // VU gauge
   {const gx=13.5,gy=152.5;disc(gx,gy,10,'#020305');ring(gx,gy,9.6,.4,'rgba(255,255,255,.1)');
@@ -1158,8 +1275,8 @@ function drawRoom(b,at,dt,live){
   rr(66,165.3,23,1.1,.5,'#04060a');rr(76.2+Math.sin(at*31)*5.5*E.x,164.2,3.4,3.2,.6,CREAM);
   // sixteen pads along the desk front, and what plays now
   pads(15,174.2,130,4.8,2,b,at,live);
-  {const [l1,l2]=labels(b,live),sh=at-V.wordT<.85&&V.word;
-    if(sh)text(V.word+'!',80,189.6,8.5,hsl(P.hg+40,90,70),'center');else text(l1,80,189.2,7.5,hsl(P.hg+150,85,68),'center');
+  {const [l1,l2]=labels(b,live),sh=wordNow(at);
+    if(sh)text(sh+'!',80,189.6,8.5,hsl(P.hg+40,90,70),'center');else text(l1,80,189.2,7.5,hsl(P.hg+150,85,68),'center');
     text(l2,80,196.8,5,'rgba(236,229,208,.8)','center')}
   // arms on top of the gear
   const arm=(sx,sy,hx,hy2,side)=>{const ex=(sx+hx)/2+side*8,ey=Math.max(sy,hy2)+8;g.lineCap='round';g.lineJoin='round';g.strokeStyle=SK_SH;g.lineWidth=7.6;g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(sx+side*4,ey-6,ex,ey);g.stroke();
@@ -1206,6 +1323,9 @@ function frame(ts){
 }
 
 // ---------------------------------- controls ----------------------------------
+// SMA Mode: the scratches take their words from the alternate set
+let smaOn=/sma/i.test(location.hash);$('sma').checked=smaOn;
+$('sma').addEventListener('change',e=>{smaOn=e.target.checked;if(eng)eng.setSMA(smaOn)});
 const ROWS=[['Rhythmus'],['kick','Kick',14],['snare','Snare',4],['ghost','Ghost-Notes',8],['hat','Hi-Hat',8],['perc','Percussion',8],['swing','Swing',4],['kit','Drum-Kit',3],
   ['Harmonie und Melodie'],['key','Tonart',24],['prog','Akkordfolge',12],['bass','Basslinie',12],['comp','Keys-Rhythmus',8],['lead','Melodie',8],
   ['Solisten'],['solo','Solist',10],
@@ -1254,7 +1374,7 @@ function panel(b,at){
   setRow('keysSnd',sd.keys,b.on.comp,POOL.keysSnd[sd.keys],c('keysSnd'));
   setRow('leadSnd',sd.lead,b.on.lead,POOL.leadSnd[sd.lead],c('leadSnd'));
   setRow('tex',sd.tex,true,POOL.tex[sd.tex],c('tex'));
-  setRow('scratch',b.scr?p.scratch:-1,b.scr,b.scr?POOL.scratch[p.scratch]:'pausiert',false);
+  setRow('scratch',b.scr?p.scratch:-1,b.scr,b.scr?(b.sma?SMA_PHRASE:POOL.scratch)[p.scratch]:'pausiert',false);
   $('swaps').textContent=b.swaps;
 }
 function unlock(){
@@ -1275,7 +1395,7 @@ function boot(){
   if(!AC)throw new Error('Dieser Browser kann kein Web Audio');
   ctx=new AC({latencyHint:'playback'});
   try{ctx.resume()}catch(e){}
-  eng=new Engine(ctx,seed);eng.rate=rate;
+  eng=new Engine(ctx,seed);eng.rate=rate;eng.setSMA(smaOn);
   an=ctx.createAnalyser();an.fftSize=1024;anBuf=new Uint8Array(an.fftSize);eng.out.connect(an);
   eng.nextT=ctx.currentTime+.2;t0=eng.nextT;
 }
@@ -1324,7 +1444,7 @@ function autoStart(){
   },500);
 }
 fit();requestAnimationFrame(frame);
-if(location.hash==='#play')autoStart();
+if(/play/i.test(location.hash))autoStart();
 </script>
 </body>
 </html>
