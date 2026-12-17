@@ -12,7 +12,7 @@ Ein Lofi-Beat, der nie endet. Die Seite erzeugt die Musik live im Browser und ta
 - **Stimmung** regelt, wie oft die Maschine wechselt: ruhig, normal oder lebhaft.
 - Unter dem Bild wählst du die Szene: Fahrt oder Zimmer, Stadt oder Land.
 - Der **Baukasten** unten zeigt, welche Bausteine gerade spielen.
-- **SMA Mode**, der Haken oben im Baukasten, tauscht die gescratchten Wörter gegen ein zweites Set mit Solar-Vokabular: „S, M, A“, „Solar Technology“, „Energy that changes“, dazu PV, Sun, Renewable, Watt und Volt. Mit `#play-sma` am Ende der Adresse startet die Seite gleich so.
+- **Beta**, der Haken oben im Baukasten, tauscht die gescratchten Wörter gegen ein zweites Set mit Solar-Vokabular: „S, M, A“, „Solar Technology“, „Energy that changes“, dazu PV, Sun, Renewable, Watt und Volt. Mit `#play-beta` am Ende der Adresse startet die Seite gleich so: https://kenaj85.github.io/lofi-generator/#play-beta
 
 ## Auf dem iPhone als App ablegen
 

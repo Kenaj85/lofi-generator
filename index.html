@@ -140,7 +140,7 @@ details.kit[open] summary{margin-bottom:12px}
 </style>
 <details class="card kit">
   <summary><h2>Baukasten</h2><span><b class="mono" id="nel">–</b> Bausteine, aufklappen</span></summary>
-  <label class="sma"><input type="checkbox" id="sma"><b>SMA Mode</b><span>Scratches mit Solar-Vokabular</span></label>
+  <label class="sma"><input type="checkbox" id="sma"><b>Beta</b><span>Scratches mit Solar-Vokabular</span></label>
   <div class="now">
     <div><span class="label">Abschnitt</span><b id="n-sec">–</b></div>
     <div><span class="label">Tonart</span><b id="n-key">–</b></div>
@@ -1323,8 +1323,8 @@ function frame(ts){
 }
 
 // ---------------------------------- controls ----------------------------------
-// SMA Mode: the scratches take their words from the alternate set
-let smaOn=/sma/i.test(location.hash);$('sma').checked=smaOn;
+// Beta (the SMA set): the scratches take their words from the alternate set
+let smaOn=/sma|beta/i.test(location.hash);$('sma').checked=smaOn;
 $('sma').addEventListener('change',e=>{smaOn=e.target.checked;if(eng)eng.setSMA(smaOn)});
 const ROWS=[['Rhythmus'],['kick','Kick',14],['snare','Snare',4],['ghost','Ghost-Notes',8],['hat','Hi-Hat',8],['perc','Percussion',8],['swing','Swing',4],['kit','Drum-Kit',3],
   ['Harmonie und Melodie'],['key','Tonart',24],['prog','Akkordfolge',12],['bass','Basslinie',12],['comp','Keys-Rhythmus',8],['lead','Melodie',8],
