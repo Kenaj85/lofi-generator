@@ -1313,7 +1313,18 @@ document.querySelectorAll('.scene .seg').forEach(b=>b.addEventListener('click',(
 setScene('drive','land');
 document.querySelector('details.kit').addEventListener('toggle',()=>{lastBar=-1});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playing&&ctx){try{ctx.resume()}catch(e){}unlock();eng.tick(1.2)}});
+// opened with #play (the widget does that): start at once. Where the browser wants a touch first, the first tap anywhere starts it.
+function autoStart(){
+  start();
+  setTimeout(()=>{
+    if(ctx&&ctx.state==='running')return;
+    pause();$('sub').textContent='Einmal irgendwo tippen, dann läuft es.';
+    const go=e=>{document.removeEventListener('click',go,true);document.removeEventListener('keydown',go,true);if(e.type==='click')e.stopPropagation();if(!playing)start()};
+    document.addEventListener('click',go,true);document.addEventListener('keydown',go,true);
+  },500);
+}
 fit();requestAnimationFrame(frame);
+if(location.hash==='#play')autoStart();
 </script>
 </body>
 </html>
