@@ -1,0 +1,14 @@
+{
+  "name": "LoFi Generator",
+  "short_name": "LoFi",
+  "description": "Ein Lofi-Beat, der nie endet, im Browser erzeugt.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EEECEA",
+  "theme_color": "#EEECEA",
+  "icons": [
+    {"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}
