@@ -10,13 +10,15 @@ Ein Lofi-Beat, der nie endet. Die Seite erzeugt die Musik live im Browser und ta
 
 - **Start** spielt los, **Weiter** springt zum nächsten Abschnitt, **Ende** schließt mit einem Schlussakkord ab, **Neues Stück** würfelt alles neu.
 - **Stimmung** regelt, wie oft die Maschine wechselt: ruhig, normal oder lebhaft.
+- **Scratch** wählt die Wörter, die der Plattenteller zerlegt. Jedes Set lässt sich einzeln schalten, mehrere wechseln sich ab:
+  - **HipHop:** die klassischen DJ-Rufe, etwa „Yo“, „Fresh“, „Check“, „One, two“.
+  - **Solar:** „S, M, A“, „Solar Technology“, „Energy that changes“, dazu PV, Sun, Renewable, Watt und Volt.
+  - **Weihnacht:** „Ho, ho, ho“, „Merry Christmas“, „Jingle Bells“, „Ding, Dong“.
+- **Weihnachtsmusik** legt Schlittenschellen, Röhrenglocken und Glockenspiel darüber, wechselt zu Akkordfolgen um die Subdominante und spielt Motive aus den Anfängen alter, gemeinfreier Weihnachtslieder. Im Bild schneit es. Der Schalter bringt das Weihnachts-Set der Scratch-Wörter mit.
+- **Vielfalt** sorgt dafür, dass nicht alles gleich klingt, bleibt aber LoFi: Neben Boom-Bap kommen Jazzhop, Bossa, Soul, Shuffle und eine schläfrige Fassung vor, alle zwischen 62 und 94 BPM. Dazu dorische und lydische Färbungen, weitere Akkordfolgen, andere Lagen und Instrumente wie Filzklavier, Nylon-Gitarre, Klarinette, gedämpfte Trompete, Marimba, Orgel und Kontrabass.
+- Der Browser merkt sich die Schalter. Ein Wort am Ende der Adresse schaltet für den Besuch ein: `#play` startet sofort, dazu `-solar`, `-xmas` oder `-vielfalt`, zum Beispiel https://kenaj85.github.io/lofi-generator/#play-xmas
 - Unter dem Bild wählst du die Szene: Fahrt oder Zimmer, Stadt oder Land.
 - Der **Baukasten** unten zeigt, welche Bausteine gerade spielen.
-- Unter der Stimmung sitzen drei Schalter. Der Browser merkt sich, was angehakt ist.
-  - **Beta** tauscht die gescratchten Wörter gegen ein zweites Set mit Solar-Vokabular: „S, M, A“, „Solar Technology“, „Energy that changes“, dazu PV, Sun, Renewable, Watt und Volt.
-  - **Weihnachten** legt Schlittenschellen, Röhrenglocken und Glockenspiel darüber, wechselt zu Akkordfolgen um die Subdominante und spielt Motive aus den Anfängen alter, gemeinfreier Weihnachtslieder. Gescratcht wird „Ho, ho, ho“ und „Merry Christmas“, im Bild schneit es.
-  - **Experimentell** öffnet den Stil: Bossa, Dub, House, Trap, Jungle, Jazz-Swing und eine schwebende Fassung ohne Schlagzeug, jeweils mit eigenem Tempo. Dazu kommen modale Skalen und Akkordfolgen, kühnere Tonartwechsel, andere Lagen, weitere Instrumente (Harfe, Klarinette, Marimba, Steeldrum, Theremin, Orgel, Trompete, Streicher, Filzklavier, Kontrabass) und eine lockerere Spielweise.
-- Ein Wort am Ende der Adresse schaltet für den Besuch ein: `#play` startet sofort, `#play-beta`, `#play-xmas` und `#play-exp` starten mit dem jeweiligen Schalter, zum Beispiel https://kenaj85.github.io/lofi-generator/#play-xmas
 
 ## Auf dem iPhone als App ablegen
 
@@ -26,8 +28,10 @@ Die Seite in Safari öffnen, auf Teilen tippen und „Zum Home-Bildschirm" wähl
 
 Alles steckt in einer einzigen Datei, `index.html`: keine Samples, keine Bibliotheken, kein Server.
 
-- **Klang:** Web Audio. Drums, Bass, Keys und Solostimmen werden synthetisiert, die Gitarre als schwingende Saite berechnet, die Vocal-Schnipsel per Formantsynthese erzeugt und von einem simulierten Plattenteller gescratcht. Die Wörter des zweiten Sets baut ein kleiner Sprachsynthesizer aus Lautfolgen.
-- **Komposition:** 153 Bausteine in 18 Gruppen. Nach jedem Abschnitt wechseln ein paar davon, Muster werden abgewandelt, dazu kommen neue Akkordfolgen, Tonarten und Tempi. Solisten improvisieren in Phrasen über die laufende Harmonie.
+- **Klang:** Web Audio. Drums, Bass, Keys und Solostimmen werden synthetisiert, die Gitarre als schwingende Saite berechnet. Die Scratch-Wörter baut ein Sprachsynthesizer aus Lautfolgen, ein simulierter Plattenteller zerlegt sie. Am Ausgang sitzen Bandsättigung, ein Kompressor und ein Limiter, die Tonspur leiert leicht wie ein altes Band.
+- **Harmonie:** Die Akkorde werden stimmführend gesetzt: Terz und Septime unten, Farbtöne oben, jede Stimme auf dem kürzesten Weg zum nächsten Akkord. Der letzte Takt eines Abschnitts führt mit einer Dominante oder ihrer Tritonusvertretung in den nächsten, auch über Tonartwechsel hinweg.
+- **Melodie:** Jede Melodie wird für ihren Abschnitt geschrieben: Idee, Antwort, Kontrast, Rückkehr. Auf den schweren Zeiten liegen Akkordtöne, jede Phrase endet mit einem langen Ton und einer Atempause. Solisten improvisieren in Phrasen über die laufende Harmonie.
+- **Rhythmus:** 153 Bausteine in 18 Gruppen. Nach jedem Abschnitt wechseln ein paar davon, Muster werden abgewandelt, die Basslinie richtet sich nach der Kick.
 - **Bild:** Canvas. Jede Bewegung folgt einem Ereignis aus der Musik, etwa Kick, Snare, Akkord, Melodieton oder Scratch.
 
 ## Entstehung
