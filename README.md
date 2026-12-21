@@ -12,7 +12,11 @@ Ein Lofi-Beat, der nie endet. Die Seite erzeugt die Musik live im Browser und ta
 - **Stimmung** regelt, wie oft die Maschine wechselt: ruhig, normal oder lebhaft.
 - Unter dem Bild wählst du die Szene: Fahrt oder Zimmer, Stadt oder Land.
 - Der **Baukasten** unten zeigt, welche Bausteine gerade spielen.
-- **Beta**, der Haken oben im Baukasten, tauscht die gescratchten Wörter gegen ein zweites Set mit Solar-Vokabular: „S, M, A“, „Solar Technology“, „Energy that changes“, dazu PV, Sun, Renewable, Watt und Volt. Mit `#play-beta` am Ende der Adresse startet die Seite gleich so: https://kenaj85.github.io/lofi-generator/#play-beta
+- Unter der Stimmung sitzen drei Schalter. Der Browser merkt sich, was angehakt ist.
+  - **Beta** tauscht die gescratchten Wörter gegen ein zweites Set mit Solar-Vokabular: „S, M, A“, „Solar Technology“, „Energy that changes“, dazu PV, Sun, Renewable, Watt und Volt.
+  - **Weihnachten** legt Schlittenschellen, Röhrenglocken und Glockenspiel darüber, wechselt zu Akkordfolgen um die Subdominante und spielt Motive aus den Anfängen alter, gemeinfreier Weihnachtslieder. Gescratcht wird „Ho, ho, ho“ und „Merry Christmas“, im Bild schneit es.
+  - **Experimentell** öffnet den Stil: Bossa, Dub, House, Trap, Jungle, Jazz-Swing und eine schwebende Fassung ohne Schlagzeug, jeweils mit eigenem Tempo. Dazu kommen modale Skalen und Akkordfolgen, kühnere Tonartwechsel, andere Lagen, weitere Instrumente (Harfe, Klarinette, Marimba, Steeldrum, Theremin, Orgel, Trompete, Streicher, Filzklavier, Kontrabass) und eine lockerere Spielweise.
+- Ein Wort am Ende der Adresse schaltet für den Besuch ein: `#play` startet sofort, `#play-beta`, `#play-xmas` und `#play-exp` starten mit dem jeweiligen Schalter, zum Beispiel https://kenaj85.github.io/lofi-generator/#play-xmas
 
 ## Auf dem iPhone als App ablegen
 
